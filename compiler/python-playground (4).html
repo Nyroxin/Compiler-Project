@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python Playground</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --a1: #2bffb0; --a2: #22d3ee; --a3: #a855f7;
+    --a1rgb: 43,255,176; --a2rgb: 34,211,238; --a3rgb: 168,85,247;
+    --glass: rgba(7, 11, 26, .42);
+    --edge: rgba(255, 255, 255, .09);
+    --fg: #e6e9f5; --dim: #8b93b8;
+    --err: #ff5370; --ok: #5af78e;
+    --lh: 21px;
+    --mono: "JetBrains Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", "Liberation Mono", monospace;
+    --ui: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    color: var(--fg); font-family: var(--ui); font-size: 13px;
+    display: flex; flex-direction: column; overflow: hidden;
+    background:
+      radial-gradient(1200px 520px at 50% 115%, rgba(var(--a2rgb), .20), transparent 65%),
+      linear-gradient(180deg, #01030a 0%, #040a1c 45%, #081a2c 100%);
+  }
+  button { font-family: inherit; }
+  button:focus-visible, textarea:focus-visible { outline: 1px solid rgba(255,255,255,.6); outline-offset: -1px; }
+  [hidden] { display: none !important; }
+
+  /* ---------- Sky: blobs, stars, aurora ---------- */
+  .sky { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #aurora {
+    opacity: 1; filter: blur(3px) saturate(1.5);
+    transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.07);
+  }
+  .blob { position: absolute; width: 55vmax; height: 55vmax; border-radius: 50%; filter: blur(90px); opacity: .26; mix-blend-mode: screen; animation: drift 40s ease-in-out infinite alternate; }
+  .b1 { left: -15vmax; top: -12vmax; background: radial-gradient(circle, rgb(var(--a3rgb)), transparent 65%); }
+  .b2 { right: -18vmax; top: 8vmax; background: radial-gradient(circle, rgb(var(--a2rgb)), transparent 65%); animation-duration: 55s; animation-delay: -12s; }
+  .b3 { left: 18vw; bottom: -32vmax; background: radial-gradient(circle, rgb(var(--a1rgb)), transparent 65%); animation-duration: 48s; animation-delay: -20s; opacity: .2; }
+  @keyframes drift { to { transform: translate3d(8vmax, 5vmax, 0) scale(1.15); } }
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 60; pointer-events: none; }
+
+  .titlebar, .main, .status { position: relative; z-index: 1; }
+
+  /* ---------- Title bar ---------- */
+  .titlebar { height: 46px; display: flex; align-items: center; padding: 0 16px; gap: 12px; flex: none; }
+  .brand { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo { width: 26px; height: 26px; filter: drop-shadow(0 0 8px rgba(var(--a1rgb), .7)); }
+  .brandtext {
+    font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: .22em; white-space: nowrap;
+    background: linear-gradient(90deg, var(--a1), var(--a2), var(--a3), var(--a1));
+    background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: hue 9s ease-in-out infinite alternate;
+  }
+  @keyframes hue { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+  .title { flex: none; color: #cfd6f6; font-size: 12px; letter-spacing: .04em; opacity: .85; }
+  .tools { flex: 1; display: flex; justify-content: flex-end; gap: 8px; }
+  .chip {
+    display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.06); border: 1px solid var(--edge);
+    color: #dfe6ff; border-radius: 999px; padding: 4px 12px; font-size: 12px; cursor: pointer;
+    backdrop-filter: blur(10px); transition: box-shadow .2s, background .2s;
+  }
+  .chip:hover { background: rgba(255,255,255,.12); box-shadow: 0 0 16px rgba(var(--a2rgb), .4); }
+  .dots { display: inline-flex; }
+  .dots i { width: 9px; height: 9px; border-radius: 50%; margin-right: -3px; box-shadow: 0 0 6px currentColor; border: 1px solid rgba(0,0,0,.4); }
+
+  /* ---------- Layout cards ---------- */
+  .main { flex: 1; display: flex; gap: 10px; padding: 0 10px 10px; min-height: 0; }
+  .activity, .sidebar, .editor-col {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%);
+    border: 1px solid var(--edge); border-radius: 14px;
+    box-shadow: 0 14px 44px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.07);
+    animation: rise .8s cubic-bezier(.2,.8,.2,1) both;
+  }
+  .sidebar { animation-delay: .08s; }
+  .editor-col { animation-delay: .16s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: none; } }
+
+  .activity { width: 50px; flex: none; display: flex; flex-direction: column; align-items: center; padding-top: 10px; }
+  .activity svg { width: 24px; height: 24px; stroke: var(--a1); fill: none; stroke-width: 1.6; filter: drop-shadow(0 0 6px rgba(var(--a1rgb), .8)); }
+  .activity .on { width: 100%; display: flex; justify-content: center; padding: 10px 0; box-shadow: inset 2px 0 0 var(--a1); background: linear-gradient(90deg, rgba(var(--a1rgb), .14), transparent); }
+
+  .sidebar { width: 210px; flex: none; display: flex; flex-direction: column; }
+  .sidebar h2 { margin: 0; padding: 14px 18px 8px; font-size: 11px; font-weight: 600; letter-spacing: .16em; color: var(--dim); text-transform: uppercase; }
+  .sidebar .folder { padding: 4px 14px; font-weight: 700; font-size: 11px; color: #cfd6f6; letter-spacing: .06em; }
+  .sidebar .file { margin: 2px 8px; padding: 5px 10px; border-radius: 8px; color: #fff; display: flex; gap: 8px; align-items: center; border-left: 2px solid var(--a1); background: linear-gradient(90deg, rgba(var(--a2rgb), .22), transparent); }
+  .pyicon { width: 14px; height: 14px; border-radius: 4px; background: linear-gradient(135deg, #3b82f6 50%, #ffd43b 50%); flex: none; box-shadow: 0 0 8px rgba(255, 212, 59, .45); }
+
+  /* ---------- Editor card (animated neon border) ---------- */
+  .editor-col { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+  @property --ang { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+  .editor-col::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; z-index: 5; pointer-events: none;
+    background: conic-gradient(from var(--ang), var(--a1), transparent 28%, var(--a3), transparent 58%, var(--a2), transparent 88%, var(--a1));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: spin 7s linear infinite; opacity: .95;
+  }
+  @keyframes spin { to { --ang: 360deg; } }
+  .editor-col::after {
+    content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; border-radius: inherit;
+    background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 0%), rgba(var(--a2rgb), .07), transparent 60%);
+  }
+  .editor-col.shake { animation: shake .42s; }
+  @keyframes shake { 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+
+  .tabs { height: 38px; display: flex; align-items: flex-end; flex: none; padding: 0 6px 0 10px; border-bottom: 1px solid var(--edge); background: rgba(255,255,255,.025); }
+  .tab {
+    height: 32px; padding: 0 14px; display: flex; align-items: center; gap: 8px; color: #fff; border-radius: 9px 9px 0 0;
+    background: rgba(255,255,255,.07); box-shadow: inset 0 2px 0 var(--a1), 0 0 22px rgba(var(--a1rgb), .14);
+  }
+  .tabs .spacer { flex: 1; }
+  .dot { color: var(--a1); font-size: 11px; text-shadow: 0 0 8px var(--a1); }
+  .btn { align-self: center; margin-right: 8px; background: rgba(255,255,255,.07); color: #e8ecff; border: 1px solid var(--edge); border-radius: 8px; padding: 5px 13px; cursor: pointer; transition: background .2s, box-shadow .2s; }
+  .btn:hover { background: rgba(255,255,255,.14); box-shadow: 0 0 14px rgba(var(--a2rgb), .35); }
+  .run {
+    align-self: center; margin-right: 6px; border: 0; border-radius: 8px; padding: 6px 16px; color: #fff; cursor: pointer;
+    display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: .03em; text-shadow: 0 1px 2px rgba(0,0,0,.55);
+    background: linear-gradient(rgba(0,0,0,.30), rgba(0,0,0,.30)), linear-gradient(90deg, var(--a1), var(--a2), var(--a3), var(--a1));
+    background-size: 100% 100%, 300% 100%; animation: slide 5s ease-in-out infinite alternate;
+    box-shadow: 0 0 18px rgba(var(--a2rgb), .5), inset 0 1px 0 rgba(255,255,255,.35); transition: transform .15s, box-shadow .2s;
+  }
+  @keyframes slide { from { background-position: 0 0, 0% 0; } to { background-position: 0 0, 100% 0; } }
+  .run:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 0 30px rgba(var(--a2rgb), .85), inset 0 1px 0 rgba(255,255,255,.4); }
+  .run:active:not(:disabled) { transform: translateY(1px) scale(.98); }
+  .run:disabled { opacity: .6; cursor: default; }
+  .run.busy { animation-duration: 1s; }
+  .run svg { width: 11px; height: 11px; fill: #fff; filter: drop-shadow(0 0 4px #fff); }
+
+  /* ---------- Editor ---------- */
+  .editor { flex: 1; display: flex; min-height: 0; position: relative; background: rgba(3, 6, 16, .22); }
+  .gutter { width: 58px; flex: none; overflow: hidden; font-family: var(--mono); font-size: 14px; line-height: var(--lh); color: #4f5a8a; text-align: right; user-select: none; border-right: 1px solid rgba(255,255,255,.05); background: linear-gradient(90deg, transparent, rgba(255,255,255,.02)); }
+  .gutter-inner { padding: 8px 14px 0 0; }
+  .gutter div { height: var(--lh); }
+  .gutter .err { color: var(--err); font-weight: 700; text-shadow: 0 0 10px var(--err); }
+  .code { position: relative; flex: 1; min-width: 0; }
+  #curline {
+    position: absolute; left: 0; right: 0; top: 0; height: var(--lh); pointer-events: none; will-change: transform;
+    background: linear-gradient(90deg, rgba(var(--a2rgb), .12), rgba(var(--a2rgb), .02));
+    border-top: 1px solid rgba(var(--a2rgb), .14); border-bottom: 1px solid rgba(var(--a2rgb), .14);
+  }
+  #hl, #ta {
+    position: absolute; inset: 0; margin: 0; border: 0; width: 100%; height: 100%;
+    font-family: var(--mono); font-size: 14px; line-height: var(--lh);
+    white-space: pre; tab-size: 4; letter-spacing: 0; font-variant-ligatures: none;
+  }
+  #hl { padding: 8px 60px 60px 8px; overflow: hidden; pointer-events: none; color: var(--fg); }
+  #hl .wrap { min-width: max-content; }
+  #hl .l { min-height: var(--lh); }
+  #hl .l.err { background: rgba(255, 83, 112, .15); box-shadow: inset 3px 0 0 var(--err); text-decoration: underline wavy var(--err); text-underline-offset: 3px; }
+  #ta { padding: 8px 40px 40px 8px; resize: none; background: transparent; color: transparent; caret-color: var(--a1); overflow: auto; outline: none; }
+  #ta::selection { background: rgba(var(--a3rgb), .4); color: transparent; }
+  #ta, .out { scrollbar-color: rgba(var(--a2rgb), .35) transparent; }
+  #ta::-webkit-scrollbar, .out::-webkit-scrollbar { width: 12px; height: 12px; }
+  #ta::-webkit-scrollbar-thumb, .out::-webkit-scrollbar-thumb { background: rgba(var(--a2rgb), .28); border-radius: 8px; border: 3px solid transparent; background-clip: content-box; }
+  #ta::-webkit-scrollbar-thumb:hover, .out::-webkit-scrollbar-thumb:hover { background: rgba(var(--a2rgb), .55); background-clip: content-box; }
+  #ta::-webkit-scrollbar-corner { background: transparent; }
+
+  /* Neon syntax colours */
+  .k { color: #bd93f9; } .c { color: #ff79c6; text-shadow: 0 0 10px rgba(255,121,198,.35); }
+  .s { color: #f1fa8c; text-shadow: 0 0 10px rgba(241,250,140,.22); } .m { color: #6f7db3; font-style: italic; }
+  .n { color: #ffb86c; } .f { color: #50fa7b; text-shadow: 0 0 10px rgba(80,250,123,.28); }
+  .t { color: #8be9fd; text-shadow: 0 0 10px rgba(139,233,253,.3); } .d { color: #50fa7b; }
+
+  /* ---------- Bottom panel ---------- */
+  .panel { height: 230px; flex: none; border-top: 1px solid var(--edge); display: flex; flex-direction: column; background: rgba(2, 4, 12, .38); }
+  .panel.flash-ok { animation: okflash 1s ease-out; }
+  .panel.flash-err { animation: errflash 1s ease-out; }
+  @keyframes okflash { 0% { box-shadow: inset 0 0 0 1px rgba(90,247,142,.9), inset 0 0 70px rgba(90,247,142,.38); } 100% { box-shadow: inset 0 0 0 1px transparent, inset 0 0 0 transparent; } }
+  @keyframes errflash { 0% { box-shadow: inset 0 0 0 1px rgba(255,83,112,.95), inset 0 0 70px rgba(255,83,112,.42); } 100% { box-shadow: inset 0 0 0 1px transparent, inset 0 0 0 transparent; } }
+  .ptabs { display: flex; align-items: center; height: 36px; padding: 0 10px; gap: 4px; flex: none; }
+  .ptab { background: none; border: 0; color: var(--dim); padding: 8px 10px; cursor: pointer; border-bottom: 2px solid transparent; display: flex; gap: 6px; align-items: center; letter-spacing: .04em; text-transform: uppercase; font-size: 11px; font-weight: 600; }
+  .ptab:hover { color: #fff; }
+  .ptab.on { color: #fff; border-bottom-color: var(--a1); text-shadow: 0 0 12px rgba(var(--a1rgb), .8); }
+  .badge { background: var(--err); color: #fff; border-radius: 9px; padding: 0 6px; font-size: 11px; line-height: 16px; box-shadow: 0 0 10px var(--err); }
+  .ptabs .spacer { flex: 1; }
+  .clear { background: none; border: 0; color: var(--dim); cursor: pointer; padding: 4px 8px; }
+  .clear:hover { color: #fff; }
+  .out {
+    flex: 1; overflow: auto; padding: 4px 16px 12px; font-family: var(--mono); font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px);
+  }
+  .out .e { color: #ff8a9d; }
+  .out .dim { color: var(--dim); }
+  .out .good { color: var(--ok); text-shadow: 0 0 12px rgba(90,247,142,.5); }
+  .prob { display: flex; gap: 10px; padding: 4px 6px; cursor: pointer; font-family: var(--ui); white-space: normal; border-radius: 6px; }
+  .prob:hover { background: rgba(255,255,255,.07); }
+  .prob .x { color: var(--err); font-weight: 700; text-shadow: 0 0 8px var(--err); }
+  .prob .loc { color: var(--dim); }
+
+  /* ---------- Status bar ---------- */
+  .status {
+    height: 25px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; font-size: 12px; flex: none; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5);
+    background: linear-gradient(rgba(0,0,0,.42), rgba(0,0,0,.42)), linear-gradient(90deg, var(--a1), var(--a2), var(--a3), var(--a2), var(--a1));
+    background-size: 100% 100%, 300% 100%; animation: slide 14s ease-in-out infinite alternate;
+    box-shadow: 0 -8px 34px rgba(var(--a2rgb), .25);
+  }
+  .status.bad { background: linear-gradient(90deg, #6d1530, #b4233f, #6d1530); animation: none; box-shadow: 0 -8px 34px rgba(255,83,112,.4); }
+  .status .grp { display: flex; gap: 16px; }
+
+  /* ---------- Effects off / reduced motion / small screens ---------- */
+  html.fx-off .sky canvas, html.fx-off .blob, html.fx-off #fx { display: none; }
+  html.fx-off .activity, html.fx-off .sidebar, html.fx-off .editor-col { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(8, 12, 28, .93); }
+  html.fx-off .editor-col::before, html.fx-off .run, html.fx-off .status, html.fx-off .brandtext, html.fx-off .blob { animation: none; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; }
+  }
+  @media (max-width: 720px) {
+    .activity, .sidebar { display: none; }
+    .brandtext { display: none; }
+    .title { display: none; }
+    .panel { height: 200px; }
+    .status .hide-sm { display: none; }
+    .main { padding: 0 6px 6px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sky" aria-hidden="true">
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <canvas id="stars"></canvas>
+  <canvas id="aurora"></canvas>
+</div>
+
+<header class="titlebar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2bffb0"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs>
+      <rect x="2" y="2" width="28" height="28" rx="8" fill="none" stroke="url(#lg)" stroke-width="2"/>
+      <path d="M10 11l6 5-6 5" fill="none" stroke="url(#lg)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M18 21h5" fill="none" stroke="url(#lg)" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>
+    <span class="brandtext">PYTHON PLAYGROUND</span>
+  </div>
+  <div class="title" id="title">main.py</div>
+  <div class="tools">
+    <button class="chip" id="palBtn" title="Change the color theme"><span class="dots"><i></i><i></i><i></i></span><span id="palName">Aurora</span></button>
+    <button class="chip" id="fxBtn" aria-pressed="true" title="Turn the animated effects on or off">FX on</button>
+  </div>
+</header>
+
+<div class="main">
+  <nav class="activity" aria-label="Activity bar">
+    <div class="on" title="Explorer">
+      <svg viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg>
+    </div>
+  </nav>
+
+  <aside class="sidebar" aria-label="Explorer">
+    <h2>Explorer</h2>
+    <div class="folder">▾ PLAYGROUND</div>
+    <div class="file"><span class="pyicon"></span><span id="sideName">main.py</span></div>
+  </aside>
+
+  <section class="editor-col">
+    <div class="tabs">
+      <div class="tab"><span class="pyicon"></span><span id="tabName">main.py</span><span class="dot" id="dot" title="Not saved to your computer yet" hidden>●</span></div>
+      <div class="spacer"></div>
+      <button class="btn" id="openBtn" title="Open a .py file (Ctrl+O)">Open</button>
+      <button class="btn" id="saveBtn" title="Save to your computer (Ctrl+S)">Save</button>
+      <input type="file" id="fileInput" accept=".py,.txt,text/x-python,text/plain" hidden>
+      <button class="run" id="runBtn" disabled title="Run (Ctrl+Enter)">
+        <svg viewBox="0 0 12 12"><path d="M1 0.5v11l10-5.5z"/></svg><span id="runLabel">Loading Python…</span>
+      </button>
+    </div>
+
+    <div class="editor">
+      <div class="gutter" id="gutter" aria-hidden="true"><div class="gutter-inner" id="gutterInner"></div></div>
+      <div class="code">
+        <div id="curline" aria-hidden="true"></div>
+        <pre id="hl" aria-hidden="true"></pre>
+        <textarea id="ta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Python code editor"></textarea>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ptabs">
+        <button class="ptab" id="tabProblems">Problems <span class="badge" id="badge" hidden>0</span></button>
+        <button class="ptab on" id="tabOutput">Output</button>
+        <div class="spacer"></div>
+        <button class="clear" id="clearBtn">Clear output</button>
+      </div>
+      <div class="out" id="problems" hidden></div>
+      <div class="out" id="output"></div>
+    </div>
+  </section>
+</div>
+
+<div class="status" id="status">
+  <div class="grp">
+    <span id="stProblems">⊗ 0</span>
+    <span id="stPy">Loading Python…</span>
+    <span id="stSave"></span>
+  </div>
+  <div class="grp">
+    <span id="stPos">Ln 1, Col 1</span>
+    <span class="hide-sm">Spaces: 4</span>
+    <span class="hide-sm">UTF-8</span>
+    <span>Python</span>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STARTER = 'from abc import ABC, abstractmethod\nfrom enum import Enum, auto\n\nprint("Hello, World!")\n';
+
+  var ta = document.getElementById("ta");
+  var hl = document.getElementById("hl");
+  var gutter = document.getElementById("gutter");
+  var gutterInner = document.getElementById("gutterInner");
+  var runBtn = document.getElementById("runBtn");
+  var runLabel = document.getElementById("runLabel");
+  var output = document.getElementById("output");
+  var problems = document.getElementById("problems");
+  var badge = document.getElementById("badge");
+  var tabProblems = document.getElementById("tabProblems");
+  var tabOutput = document.getElementById("tabOutput");
+  var stProblems = document.getElementById("stProblems");
+  var stPy = document.getElementById("stPy");
+  var stPos = document.getElementById("stPos");
+  var status = document.getElementById("status");
+  var stSave = document.getElementById("stSave");
+  var dot = document.getElementById("dot");
+  var tabName = document.getElementById("tabName");
+  var sideName = document.getElementById("sideName");
+  var titleEl = document.getElementById("title");
+  var fileInput = document.getElementById("fileInput");
+
+  var fileName = "main.py";
+  var fileHandle = null;  // set when the browser lets us save in place
+  var dirty = false;      // changes not yet saved to the computer
+  var LS_KEY = "pyplayground:draft";
+
+  var py = null;          // Pyodide instance
+  var running = false;
+  var syntaxDiag = null;  // from live check
+  var runtimeDiag = null; // from last run
+  var checkTimer = null;
+
+  /* ---------- Syntax highlighting ---------- */
+  var KW = new Set(("and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield").split(" "));
+  var CTRL = new Set(("if elif else for while try except finally with return yield raise import from break continue pass assert await").split(" "));
+  var CONST = new Set(["True", "False", "None", "self", "cls"]);
+  var BUILTINS = new Set(("abs all any ascii bin bool bytearray bytes callable chr dict dir divmod enumerate eval exec filter float format frozenset getattr globals hasattr hash hex id input int isinstance issubclass iter len list locals map max min next object oct open ord pow print range repr reversed round set setattr slice sorted str sum super tuple type vars zip").split(" "));
+  var TOKEN_RE = /(#[^\n]*)|([rRbBuUfF]{0,2}(?:"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*(?:"|(?=\n)|$)|'(?:\\.|[^'\\\n])*(?:'|(?=\n)|$)))|(\b\d[\d_]*\.?\d*(?:[eE][+-]?\d+)?\b|\.\d+)|([A-Za-z_]\w*)|(@[A-Za-z_][\w.]*)/g;
+
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+  function highlight(src) {
+    var lines = [""];
+    function emit(cls, text) {
+      var parts = text.split("\n");
+      for (var i = 0; i < parts.length; i++) {
+        if (i > 0) lines.push("");
+        if (parts[i] === "") continue;
+        var h = esc(parts[i]);
+        lines[lines.length - 1] += cls ? '<span class="' + cls + '">' + h + "</span>" : h;
+      }
+    }
+    var last = 0, m, prevWord = "";
+    TOKEN_RE.lastIndex = 0;
+    while ((m = TOKEN_RE.exec(src)) !== null) {
+      if (m[0] === "") { TOKEN_RE.lastIndex++; continue; }
+      if (m.index > last) emit("", src.slice(last, m.index));
+      var text = m[0];
+      if (m[1]) emit("m", text);
+      else if (m[2]) emit("s", text);
+      else if (m[3]) emit("n", text);
+      else if (m[4]) {
+        var next = src.charAt(m.index + text.length);
+        var cls = "";
+        if (CTRL.has(text)) cls = "c";
+        else if (KW.has(text) || CONST.has(text)) cls = "k";
+        else if (prevWord === "def") cls = "f";
+        else if (prevWord === "class") cls = "t";
+        else if (BUILTINS.has(text) || next === "(") cls = "f";
+        emit(cls, text);
+        prevWord = text;
+      } else if (m[5]) emit("d", text);
+      if (!m[4]) prevWord = "";
+      last = m.index + text.length;
+    }
+    if (last < src.length) emit("", src.slice(last));
+    return lines;
+  }
+
+  /* ---------- Rendering ---------- */
+  function allDiags() {
+    var out = [];
+    if (syntaxDiag) out.push(syntaxDiag);
+    if (runtimeDiag && !syntaxDiag) out.push(runtimeDiag);
+    return out;
+  }
+
+  function render() {
+    var lines = highlight(ta.value);
+    var count = lines.length;
+    var bad = {};
+    allDiags().forEach(function (d) {
+      var a = Math.min(Math.max(d.line || 1, 1), count);
+      var b = Math.min(Math.max(d.end_line || a, a), count);
+      for (var i = a; i <= b; i++) bad[i] = true;
+    });
+    var h = "", g = "";
+    for (var i = 0; i < count; i++) {
+      var isBad = bad[i + 1];
+      h += '<div class="l' + (isBad ? " err" : "") + '">' + lines[i] + "</div>";
+      g += '<div class="' + (isBad ? "err" : "") + '">' + (i + 1) + "</div>";
+    }
+    hl.innerHTML = '<div class="wrap">' + h + "</div>";
+    gutterInner.innerHTML = g;
+    syncScroll();
+    renderProblems();
+  }
+
+  function syncScroll() {
+    hl.scrollTop = ta.scrollTop;
+    hl.scrollLeft = ta.scrollLeft;
+    gutterInner.style.transform = "translateY(" + (-ta.scrollTop) + "px)";
+  }
+
+  function renderProblems() {
+    var d = allDiags();
+    badge.hidden = d.length === 0;
+    badge.textContent = d.length;
+    stProblems.textContent = "⊗ " + d.length;
+    status.classList.toggle("bad", d.length > 0);
+    if (!d.length) {
+      problems.innerHTML = '<span class="dim">No problems found.</span>';
+      return;
+    }
+    problems.innerHTML = "";
+    d.forEach(function (p) {
+      var row = document.createElement("div");
+      row.className = "prob";
+      row.innerHTML = '<span class="x">✕</span><span></span><span class="loc"></span>';
+      row.children[1].textContent = p.msg;
+      row.children[2].textContent = fileName + " [Ln " + p.line + (p.col ? ", Col " + p.col : "") + "]";
+      row.addEventListener("click", function () { jumpTo(p.line, p.col || 1); });
+      problems.appendChild(row);
+    });
+  }
+
+  function jumpTo(line, col) {
+    var lines = ta.value.split("\n");
+    line = Math.min(Math.max(line, 1), lines.length);
+    var pos = 0;
+    for (var i = 0; i < line - 1; i++) pos += lines[i].length + 1;
+    pos += Math.min(Math.max(col - 1, 0), lines[line - 1].length);
+    ta.focus();
+    ta.setSelectionRange(pos, pos);
+    var top = (line - 1) * 21;
+    if (top < ta.scrollTop || top > ta.scrollTop + ta.clientHeight - 60) ta.scrollTop = Math.max(0, top - 80);
+    updatePos();
+  }
+
+  function updatePos() {
+    var before = ta.value.slice(0, ta.selectionStart);
+    var ln = before.split("\n").length;
+    var col = before.length - before.lastIndexOf("\n");
+    stPos.textContent = "Ln " + ln + ", Col " + col;
+  }
+
+  /* ---------- Panels ---------- */
+  function showPanel(which) {
+    var isProb = which === "problems";
+    problems.hidden = !isProb;
+    output.hidden = isProb;
+    tabProblems.classList.toggle("on", isProb);
+    tabOutput.classList.toggle("on", !isProb);
+  }
+  tabProblems.addEventListener("click", function () { showPanel("problems"); });
+  tabOutput.addEventListener("click", function () { showPanel("output"); });
+  document.getElementById("clearBtn").addEventListener("click", function () { output.innerHTML = ""; });
+
+  function write(text, cls) {
+    var span = document.createElement("span");
+    if (cls) span.className = cls;
+    span.textContent = text + "\n";
+    output.appendChild(span);
+    output.scrollTop = output.scrollHeight;
+  }
+
+  /* ---------- Python (Pyodide) ---------- */
+  var PY_HELPERS = String.raw`
+import sys, json, traceback, linecache, warnings
+
+def _diag(e):
+    line = e.lineno or 1
+    return {"line": line, "col": e.offset or 1,
+            "end_line": getattr(e, "end_lineno", None) or line,
+            "msg": type(e).__name__ + ": " + str(e.msg)}
+
+def check_syntax(src):
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            compile(src, "main.py", "exec")
+    except SyntaxError as e:
+        return json.dumps(_diag(e))
+    except Exception as e:
+        return json.dumps({"line": 1, "col": 1, "end_line": 1, "msg": type(e).__name__ + ": " + str(e)})
+    return "null"
+
+import ast, importlib.util
+
+def missing_modules(src):
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return "[]"
+    names = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            names.update(a.name.split(".")[0] for a in n.names)
+        elif isinstance(n, ast.ImportFrom) and n.level == 0 and n.module:
+            names.add(n.module.split(".")[0])
+    out = []
+    for m in sorted(names):
+        try:
+            if importlib.util.find_spec(m) is None:
+                out.append(m)
+        except Exception:
+            pass
+    return json.dumps(out)
+
+def run_code(src):
+    linecache.cache["main.py"] = (len(src), None, src.splitlines(True), "main.py")
+    try:
+        code = compile(src, "main.py", "exec")
+    except SyntaxError as e:
+        sys.stderr.write("".join(traceback.format_exception_only(type(e), e)))
+        return json.dumps(_diag(e))
+    ns = {"__name__": "__main__"}
+    try:
+        exec(code, ns)
+    except SystemExit:
+        pass
+    except BaseException as e:
+        tb = e.__traceback__.tb_next
+        sys.stderr.write("".join(traceback.format_exception(type(e), e, tb)))
+        line = None
+        t = tb
+        while t is not None:
+            if t.tb_frame.f_code.co_filename == "main.py":
+                line = t.tb_lineno
+            t = t.tb_next
+        return json.dumps({"line": line or 1, "col": 0, "end_line": line or 1,
+                           "msg": type(e).__name__ + ": " + str(e)})
+    return "null"
+`;
+
+  function loadPyodide() {
+    var s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
+    s.onload = function () {
+      window.loadPyodide().then(function (p) {
+        p.runPython(PY_HELPERS);
+        p.setStdout({ batched: function (t) { write(t); } });
+        p.setStderr({ batched: function (t) { write(t, "e"); } });
+        p.setStdin({ stdin: function () {
+          var r = window.prompt("Python is asking for input():");
+          return r === null ? undefined : r;
+        } });
+        py = p;
+        runBtn.disabled = false;
+        runLabel.textContent = "Run";
+        stPy.textContent = "Python ready";
+        scheduleCheck(0);
+      }).catch(failLoad);
+    };
+    s.onerror = failLoad;
+    document.head.appendChild(s);
+  }
+
+  function failLoad() {
+    runLabel.textContent = "Python unavailable";
+    stPy.textContent = "Python failed to load";
+    write("Could not load the Python engine. The first launch needs an internet connection; check it and reload this page.", "e");
+  }
+
+  function scheduleCheck(delay) {
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(function () {
+      if (!py) return;
+      var r;
+      try { r = JSON.parse(py.globals.get("check_syntax")(ta.value)); }
+      catch (e) { r = null; }
+      syntaxDiag = r;
+      render();
+    }, delay);
+  }
+
+  var MPL_SETUP = String.raw`
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import io, base64, js
+
+def _show(*args, **kwargs):
+    for n in plt.get_fignums():
+        buf = io.BytesIO()
+        plt.figure(n).savefig(buf, format="png", dpi=100, bbox_inches="tight", facecolor="white")
+        js.pyShowImage(base64.b64encode(buf.getvalue()).decode())
+    plt.close("all")
+
+plt.show = _show
+`;
+  var mplReady = false;
+
+  window.pyShowImage = function (b64) {
+    var img = document.createElement("img");
+    img.src = "data:image/png;base64," + b64;
+    img.alt = "Plot";
+    img.style.cssText = "display:block;max-width:100%;background:#fff;margin:8px 0;border-radius:2px";
+    output.appendChild(img);
+    output.scrollTop = output.scrollHeight;
+  };
+
+  // Installs whatever the code imports (numpy, pandas, matplotlib, ...) before running.
+  async function prepareImports(src) {
+    var opts = {
+      messageCallback: function (m) { write(m, "dim"); },
+      errorCallback: function (m) { write(m, "e"); }
+    };
+    try { await py.loadPackagesFromImports(src, opts); } catch (e) {}
+    try {
+      var missing = JSON.parse(py.globals.get("missing_modules")(src));
+      if (missing.length) {
+        await py.loadPackage("micropip");
+        var micropip = py.pyimport("micropip");
+        for (var i = 0; i < missing.length; i++) {
+          write("Installing " + missing[i] + " from PyPI…", "dim");
+          try { await micropip.install(missing[i]); }
+          catch (e) { write("Could not install \"" + missing[i] + "\" — it may not work in the browser.", "e"); }
+        }
+      }
+    } catch (e) {}
+    if (!mplReady && /matplotlib/.test(src)) {
+      try { py.runPython(MPL_SETUP); mplReady = true; } catch (e) {}
+    }
+  }
+
+  function run() {
+    if (!py || running) return;
+    running = true;
+    runBtn.classList.add("busy");
+    runBtn.disabled = true;
+    runLabel.textContent = "Running…";
+    output.innerHTML = "";
+    showPanel("output");
+    write("▶ Running " + fileName, "dim");
+    setTimeout(async function () {
+      runLabel.textContent = "Preparing…";
+      await prepareImports(ta.value);
+      runLabel.textContent = "Running…";
+      var t0 = performance.now(), res = null;
+      try { res = JSON.parse(py.globals.get("run_code")(ta.value)); }
+      catch (e) { write(String(e), "e"); }
+      var ms = Math.round(performance.now() - t0);
+      runtimeDiag = res;
+      if (res) write("✕ Stopped with an error after " + ms + " ms", "e");
+      else write("✓ Finished in " + ms + " ms", "good");
+      running = false;
+      runBtn.classList.remove("busy");
+      document.dispatchEvent(new CustomEvent("pyrun", { detail: { ok: !res } }));
+      runBtn.disabled = false;
+      runLabel.textContent = "Run";
+      render();
+    }, 30);
+  }
+  runBtn.addEventListener("click", run);
+
+  /* ---------- Editing helpers ---------- */
+  function insert(text) {
+    ta.focus();
+    if (!document.execCommand || !document.execCommand("insertText", false, text)) {
+      ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, "end");
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+
+  function blockIndent(dedent) {
+    var v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
+    var ls = s === 0 ? 0 : v.lastIndexOf("\n", s - 1) + 1;
+    var le = v.indexOf("\n", e > s && v.charAt(e - 1) === "\n" ? e - 1 : e);
+    if (le === -1) le = v.length;
+    var out = v.slice(ls, le).split("\n").map(function (l) {
+      return dedent ? l.replace(/^( {1,4}|\t)/, "") : (l.length ? "    " + l : l);
+    }).join("\n");
+    ta.setSelectionRange(ls, le);
+    insert(out);
+    ta.setSelectionRange(ls, ls + out.length);
+  }
+
+  ta.addEventListener("keydown", function (e) {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      var sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+      if (e.shiftKey || sel.indexOf("\n") !== -1) blockIndent(e.shiftKey);
+      else {
+        var before = ta.value.slice(0, ta.selectionStart);
+        var col = before.length - before.lastIndexOf("\n") - 1;
+        insert(" ".repeat(4 - (col % 4)));
+      }
+    } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault(); run();
+    } else if (e.key === "Enter" && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      var b = ta.value.slice(0, ta.selectionStart);
+      var line = b.slice(b.lastIndexOf("\n") + 1);
+      var ind = line.match(/^[ \t]*/)[0];
+      if (/:\s*(#.*)?$/.test(line)) ind += "    ";
+      insert("\n" + ind);
+    } else if (e.key === "F5") {
+      e.preventDefault(); run();
+    }
+  });
+
+  ta.addEventListener("input", function () {
+    runtimeDiag = null;
+    setDirty(true);
+    autosave();
+    render();
+    updatePos();
+    scheduleCheck(350);
+  });
+  ta.addEventListener("scroll", syncScroll);
+  ["keyup", "click", "select", "focus"].forEach(function (ev) { ta.addEventListener(ev, updatePos); });
+
+  /* ---------- Saving & opening ---------- */
+  function setDirty(v) {
+    dirty = v;
+    dot.hidden = !v;
+    tabName.textContent = fileName;
+    sideName.textContent = fileName;
+    titleEl.textContent = fileName + (v ? " ●" : "");
+  }
+
+  function flash(msg) {
+    stSave.textContent = msg;
+    setTimeout(function () { if (stSave.textContent === msg) stSave.textContent = ""; }, 2500);
+  }
+
+  function autosave() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify({ code: ta.value, name: fileName })); } catch (e) {}
+  }
+
+  function downloadFile() {
+    var blob = new Blob([ta.value], { type: "text/x-python;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    setDirty(false);
+    flash("Saved " + fileName + " to your Downloads");
+  }
+
+  async function save() {
+    if (window.showSaveFilePicker) {
+      try {
+        if (!fileHandle) {
+          fileHandle = await window.showSaveFilePicker({
+            suggestedName: fileName,
+            types: [{ description: "Python file", accept: { "text/x-python": [".py"] } }]
+          });
+          fileName = fileHandle.name;
+        }
+        var w = await fileHandle.createWritable();
+        await w.write(ta.value);
+        await w.close();
+        setDirty(false);
+        flash("Saved " + fileName);
+        return;
+      } catch (e) {
+        if (e && e.name === "AbortError") return;
+        fileHandle = null; // fall back to a normal download
+      }
+    }
+    downloadFile();
+  }
+
+  function loadText(text, name, handle) {
+    ta.value = text;
+    fileName = name || "main.py";
+    fileHandle = handle || null;
+    runtimeDiag = null;
+    setDirty(false);
+    autosave();
+    render();
+    updatePos();
+    scheduleCheck(0);
+    ta.focus();
+    flash("Opened " + fileName);
+  }
+
+  async function openFile() {
+    if (dirty && !window.confirm("You have unsaved changes. Open another file anyway?")) return;
+    if (window.showOpenFilePicker) {
+      try {
+        var hs = await window.showOpenFilePicker({
+          types: [{ description: "Python file", accept: { "text/x-python": [".py"], "text/plain": [".txt"] } }]
+        });
+        var f = await hs[0].getFile();
+        loadText(await f.text(), f.name, hs[0]);
+        return;
+      } catch (e) {
+        if (e && e.name === "AbortError") return;
+      }
+    }
+    fileInput.value = "";
+    fileInput.click();
+  }
+
+  fileInput.addEventListener("change", function () {
+    var f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () { loadText(String(r.result), f.name, null); };
+    r.readAsText(f);
+  });
+
+  document.getElementById("saveBtn").addEventListener("click", save);
+  document.getElementById("openBtn").addEventListener("click", openFile);
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      var k = e.key.toLowerCase();
+      if (k === "s") { e.preventDefault(); save(); }
+      else if (k === "o") { e.preventDefault(); openFile(); }
+    }
+  });
+  window.addEventListener("beforeunload", function (e) {
+    if (dirty) { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  /* ---------- Start ---------- */
+  ta.value = STARTER;
+  try {
+    var draft = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+    if (draft && typeof draft.code === "string") {
+      ta.value = draft.code;
+      fileName = draft.name || "main.py";
+    }
+  } catch (e) {}
+  setDirty(ta.value !== STARTER);
+  write("Press Run (or Ctrl+Enter) to execute your code.\nLibraries such as numpy, pandas and matplotlib install automatically the first time you import them.", "dim");
+  render();
+  updatePos();
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+  loadPyodide();
+})();
+</script>
+<canvas id="fx" aria-hidden="true"></canvas>
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var PALS = [
+    { name: "Aurora",    c: ["#2bffb0", "#22d3ee", "#a855f7"] },
+    { name: "Cyberpunk", c: ["#ff2bd6", "#22d3ee", "#7c3aed"] },
+    { name: "Sunset",    c: ["#ffb347", "#ff3d81", "#8b5cf6"] },
+    { name: "Ocean",     c: ["#38bdf8", "#34d399", "#6366f1"] }
+  ];
+  var palIdx = 0, fxOn = !reduce;
+  try {
+    var sp = localStorage.getItem("pyplayground:pal");
+    if (sp !== null && !isNaN(+sp)) palIdx = (+sp) % PALS.length;
+    var sf = localStorage.getItem("pyplayground:fx");
+    if (sf === "off") fxOn = false; else if (sf === "on") fxOn = true;
+  } catch (e) {}
+
+  var stars = document.getElementById("stars"), aur = document.getElementById("aurora"), fx = document.getElementById("fx");
+  var sctx = stars.getContext("2d"), actx = aur.getContext("2d"), fctx = fx.getContext("2d");
+  var ta = document.getElementById("ta"), curline = document.getElementById("curline");
+  var palBtn = document.getElementById("palBtn"), palName = document.getElementById("palName"), fxBtn = document.getElementById("fxBtn");
+  var panel = document.querySelector(".panel"), runBtn = document.getElementById("runBtn"), editorCol = document.querySelector(".editor-col");
+
+  function hex(h) { var n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function rgba(c, a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")"; }
+
+  /* ----- palette ----- */
+  var rgb = [], sprites = [];
+  function buildSprites() {
+    sprites = [];
+    for (var k = 0; k < 3; k++) {
+      var c = document.createElement("canvas");
+      c.width = 1; c.height = 256;
+      var g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 256);
+      var bot = rgb[k], mid = rgb[(k + 1) % 3], top = rgb[(k + 2) % 3];
+      gr.addColorStop(0, rgba(top, 0));
+      gr.addColorStop(0.30, rgba(top, 0.22));
+      gr.addColorStop(0.62, rgba(mid, 0.55));
+      gr.addColorStop(0.88, rgba(bot, 0.95));
+      gr.addColorStop(0.96, rgba(bot, 0.5));
+      gr.addColorStop(1, rgba(bot, 0));
+      g.fillStyle = gr; g.fillRect(0, 0, 1, 256);
+      sprites.push(c);
+    }
+  }
+  function applyPalette(persist) {
+    var p = PALS[palIdx];
+    rgb = p.c.map(hex);
+    for (var i = 0; i < 3; i++) {
+      root.style.setProperty("--a" + (i + 1), p.c[i]);
+      root.style.setProperty("--a" + (i + 1) + "rgb", rgb[i].join(","));
+    }
+    buildSprites();
+    palName.textContent = p.name;
+    var dots = palBtn.querySelectorAll("i");
+    for (var j = 0; j < dots.length; j++) { dots[j].style.background = p.c[j]; dots[j].style.color = p.c[j]; }
+    if (persist) { try { localStorage.setItem("pyplayground:pal", String(palIdx)); } catch (e) {} }
+  }
+
+  /* ----- sizing ----- */
+  var W = 0, H = 0, dpr = 1, starList = [];
+  function makeStars() {
+    var n = Math.max(90, Math.min(260, Math.round(W * H / 8000)));
+    starList = [];
+    for (var i = 0; i < n; i++) starList.push({ x: Math.random() * W, y: Math.random() * H * 0.85, r: 0.3 + Math.random() * 1.1, p: Math.random() * 6.28, s: 0.6 + Math.random() * 1.8, h: Math.random() });
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    stars.width = W * dpr; stars.height = H * dpr; sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fx.width = W * dpr; fx.height = H * dpr; fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    aur.width = Math.ceil(W / 2); aur.height = Math.ceil(H / 2);
+    makeStars();
+  }
+
+  /* ----- stars + shooting stars ----- */
+  var shoot = null, nextShoot = 0;
+  function drawStars(t, dt) {
+    sctx.clearRect(0, 0, W, H);
+    for (var i = 0; i < starList.length; i++) {
+      var s = starList[i];
+      var a = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 0.001 * s.s + s.p));
+      sctx.fillStyle = s.h < 0.15 ? "rgba(190,210,255," + a + ")" : s.h < 0.25 ? "rgba(255,200,230," + a + ")" : "rgba(255,255,255," + a + ")";
+      sctx.beginPath(); sctx.arc(s.x, s.y, s.r, 0, 6.283); sctx.fill();
+    }
+    if (!nextShoot) nextShoot = t + 2500;
+    if (!shoot && t > nextShoot) {
+      var ang = 0.45 + Math.random() * 0.3;
+      shoot = { x: Math.random() * W * 0.8, y: Math.random() * H * 0.35, vx: Math.cos(ang) * 1100, vy: Math.sin(ang) * 1100, life: 0, max: 0.9 };
+      nextShoot = t + 4000 + Math.random() * 6000;
+    }
+    if (shoot) {
+      shoot.life += dt; shoot.x += shoot.vx * dt; shoot.y += shoot.vy * dt;
+      var al = 1 - shoot.life / shoot.max;
+      if (al <= 0) shoot = null;
+      else {
+        var tx = shoot.x - shoot.vx * 0.09, ty = shoot.y - shoot.vy * 0.09;
+        var g = sctx.createLinearGradient(shoot.x, shoot.y, tx, ty);
+        g.addColorStop(0, "rgba(255,255,255," + al + ")"); g.addColorStop(1, "rgba(255,255,255,0)");
+        sctx.strokeStyle = g; sctx.lineWidth = 1.6;
+        sctx.beginPath(); sctx.moveTo(shoot.x, shoot.y); sctx.lineTo(tx, ty); sctx.stroke();
+      }
+    }
+  }
+
+  /* ----- aurora curtains ----- */
+  function drawAurora(t) {
+    var w = aur.width, h = aur.height;
+    actx.clearRect(0, 0, w, h);
+    actx.globalCompositeOperation = "lighter";
+    var step = Math.max(3, Math.round(w / 320));
+    for (var k = 0; k < 3; k++) {
+      var tt = t * 0.001 * (0.32 + k * 0.12);
+      var base = h * (0.22 + k * 0.07), amp = h * (0.09 - k * 0.012);
+      for (var x = 0; x < w; x += step) {
+        var u = x / w;
+        var n = Math.sin(u * 5 + tt) + 0.6 * Math.sin(u * 11 - tt * 1.4 + k) + 0.3 * Math.sin(u * 23 + tt * 0.8);
+        var top = base + n * amp;
+        var hh = h * (0.34 + 0.14 * Math.sin(u * 3 + tt * 0.9 + k * 2));
+        var rays = 0.65 + 0.35 * Math.sin(u * 160 + tt * 3 + k * 5);
+        var fade = 0.55 + 0.45 * Math.sin(u * 2.2 + tt * 0.5 + k * 1.7);
+        var al = 1.0 * rays * fade;
+        actx.globalAlpha = al < 0 ? 0 : al > 1 ? 1 : al;
+        actx.drawImage(sprites[k], 0, 0, 1, 256, x, top, step + 1, hh);
+      }
+    }
+    actx.globalAlpha = 1;
+    actx.globalCompositeOperation = "source-over";
+  }
+
+  /* ----- particles (caret sparks, run bursts) ----- */
+  var parts = [], fxDirty = false;
+  function emit(x, y, n, o) {
+    for (var i = 0; i < n; i++) {
+      var a = (o.dir !== undefined ? o.dir : -Math.PI / 2) + (Math.random() - 0.5) * o.spread;
+      var sp = o.speed * (0.4 + Math.random() * 0.8);
+      parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: o.life * (0.6 + Math.random() * 0.8), r: o.r * (0.6 + Math.random() * 0.8), c: o.colors[(Math.random() * o.colors.length) | 0], g: o.g || 0 });
+    }
+    if (parts.length > 500) parts.splice(0, parts.length - 500);
+  }
+  function drawParts(dt) {
+    if (!parts.length) { if (fxDirty) { fctx.clearRect(0, 0, W, H); fxDirty = false; } return; }
+    fxDirty = true;
+    fctx.clearRect(0, 0, W, H);
+    fctx.globalCompositeOperation = "lighter";
+    for (var i = parts.length - 1; i >= 0; i--) {
+      var p = parts[i];
+      p.life += dt;
+      if (p.life >= p.max) { parts.splice(i, 1); continue; }
+      p.vy += p.g * dt; p.vx *= 0.99; p.x += p.vx * dt; p.y += p.vy * dt;
+      var k = 1 - p.life / p.max;
+      fctx.fillStyle = rgba(p.c, 0.18 * k); fctx.beginPath(); fctx.arc(p.x, p.y, p.r * 3.2 * k + 1, 0, 6.283); fctx.fill();
+      fctx.fillStyle = rgba(p.c, 0.95 * k); fctx.beginPath(); fctx.arc(p.x, p.y, p.r * k + 0.3, 0, 6.283); fctx.fill();
+    }
+    fctx.globalCompositeOperation = "source-over";
+  }
+
+  /* ----- caret position (for sparks) ----- */
+  var mctx = document.createElement("canvas").getContext("2d");
+  function caretXY() {
+    var v = ta.value, p = ta.selectionStart, before = v.slice(0, p);
+    var ln = before.split("\n").length - 1, col = p - (before.lastIndexOf("\n") + 1);
+    var cs = getComputedStyle(ta);
+    mctx.font = cs.fontSize + " " + cs.fontFamily;
+    var cw = mctx.measureText("M").width, r = ta.getBoundingClientRect();
+    var x = r.left + 8 + col * cw - ta.scrollLeft, y = r.top + 8 + ln * 21 + 11 - ta.scrollTop;
+    return { x: x, y: y, visible: x >= r.left && x <= r.right && y >= r.top && y <= r.bottom };
+  }
+  ta.addEventListener("input", function (e) {
+    if (!fxOn) return;
+    var c = caretXY();
+    if (!c.visible) return;
+    var del = e.inputType && e.inputType.indexOf("delete") === 0;
+    emit(c.x, c.y, del ? 3 : 6, { spread: Math.PI * 1.1, speed: del ? 60 : 95, life: 0.55, r: 1.6, colors: rgb, g: 220 });
+  });
+
+  /* ----- active line highlight ----- */
+  var lastSel = -1, lastTop = -1, lastLen = -1, lastEnd = -1;
+  function updateCurLine() {
+    if (ta.selectionStart === lastSel && ta.selectionEnd === lastEnd && ta.scrollTop === lastTop && ta.value.length === lastLen) return;
+    lastSel = ta.selectionStart; lastEnd = ta.selectionEnd; lastTop = ta.scrollTop; lastLen = ta.value.length;
+    var ln = ta.value.slice(0, lastSel).split("\n").length - 1;
+    curline.style.transform = "translateY(" + (8 + ln * 21 - lastTop) + "px)";
+    curline.style.display = lastSel !== lastEnd ? "none" : "block";
+  }
+
+  /* ----- run feedback ----- */
+  document.addEventListener("pyrun", function (e) {
+    var ok = e.detail && e.detail.ok;
+    panel.classList.remove("flash-ok", "flash-err");
+    void panel.offsetWidth;
+    panel.classList.add(ok ? "flash-ok" : "flash-err");
+    if (!ok) { editorCol.classList.remove("shake"); void editorCol.offsetWidth; editorCol.classList.add("shake"); }
+    if (fxOn) {
+      var r = runBtn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      if (ok) emit(x, y, 90, { dir: Math.PI / 2, spread: Math.PI * 2, speed: 260, life: 1.1, r: 2.2, colors: rgb, g: 140 });
+      else emit(x, y, 50, { dir: 0, spread: Math.PI * 2, speed: 200, life: 0.8, r: 2, colors: [[255, 83, 112], [255, 140, 100]], g: 200 });
+    }
+  });
+  panel.addEventListener("animationend", function (e) { if (e.target === panel) panel.classList.remove("flash-ok", "flash-err"); });
+  editorCol.addEventListener("animationend", function (e) { if (e.target === editorCol) editorCol.classList.remove("shake"); });
+
+  /* ----- mouse: parallax + spotlight ----- */
+  var mx = 0, my = 0, tx = 0, ty = 0;
+  window.addEventListener("mousemove", function (e) {
+    tx = e.clientX / W - 0.5; ty = e.clientY / H - 0.5;
+    var r = editorCol.getBoundingClientRect();
+    editorCol.style.setProperty("--mx", (e.clientX - r.left) + "px");
+    editorCol.style.setProperty("--my", (e.clientY - r.top) + "px");
+  }, { passive: true });
+
+  /* ----- controls ----- */
+  function setFx(on, persist) {
+    fxOn = on;
+    root.classList.toggle("fx-off", !on);
+    fxBtn.textContent = "FX " + (on ? "on" : "off");
+    fxBtn.setAttribute("aria-pressed", String(on));
+    if (!on) parts.length = 0;
+    if (persist) { try { localStorage.setItem("pyplayground:fx", on ? "on" : "off"); } catch (e) {} }
+  }
+  palBtn.addEventListener("click", function () {
+    palIdx = (palIdx + 1) % PALS.length;
+    applyPalette(true);
+    if (fxOn) { var r = palBtn.getBoundingClientRect(); emit(r.left + 16, r.top + 12, 40, { dir: Math.PI / 2, spread: Math.PI * 1.6, speed: 160, life: 0.9, r: 2, colors: rgb, g: 90 }); }
+  });
+  fxBtn.addEventListener("click", function () { setFx(!fxOn, true); });
+
+  /* ----- main loop ----- */
+  var last = 0, frameNo = 0;
+  function frame(t) {
+    var dt = Math.min(0.05, (t - last) / 1000 || 0);
+    last = t;
+    if (fxOn) {
+      mx += (tx - mx) * 0.04; my += (ty - my) * 0.04;
+      aur.style.setProperty("--px", (mx * -24).toFixed(2) + "px");
+      aur.style.setProperty("--py", (my * -14).toFixed(2) + "px");
+      drawStars(t, dt);
+      if ((frameNo++ & 1) === 0) drawAurora(t);
+      drawParts(dt);
+    }
+    updateCurLine();
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener("resize", resize);
+  resize();
+  applyPalette(false);
+  setFx(fxOn, false);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { lastSel = -1; });
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

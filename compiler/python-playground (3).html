@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python Playground</title>
+<style>
+  :root {
+    --bg: #1e1e1e;
+    --side: #252526;
+    --activity: #333333;
+    --title: #3c3c3c;
+    --tab-off: #2d2d2d;
+    --line: #3a3a3a;
+    --fg: #d4d4d4;
+    --dim: #858585;
+    --accent: #007acc;
+    --err: #f14c4c;
+    --ok: #89d185;
+    --lh: 21px;
+    --mono: "Cascadia Code", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", "Liberation Mono", monospace;
+    --ui: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: var(--ui); font-size: 13px;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  /* Title bar */
+  .titlebar {
+    height: 30px; background: var(--title); color: #cccccc;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; flex: none;
+  }
+
+  .main { flex: 1; display: flex; min-height: 0; }
+
+  /* Activity bar + sidebar */
+  .activity { width: 48px; background: var(--activity); flex: none; display: flex; flex-direction: column; align-items: center; padding-top: 8px; }
+  .activity svg { width: 24px; height: 24px; stroke: #fff; fill: none; stroke-width: 1.5; opacity: .9; }
+  .activity .on { border-left: 2px solid #fff; width: 100%; display: flex; justify-content: center; padding: 10px 0; }
+  .sidebar { width: 220px; background: var(--side); flex: none; display: flex; flex-direction: column; }
+  .sidebar h2 { margin: 0; padding: 10px 20px; font-size: 11px; font-weight: 400; letter-spacing: .08em; color: #bbbbbb; text-transform: uppercase; }
+  .sidebar .folder { padding: 3px 12px; font-weight: 700; font-size: 11px; color: #cccccc; }
+  .sidebar .file { padding: 3px 12px 3px 28px; background: #37373d; color: #fff; display: flex; gap: 6px; align-items: center; }
+  .pyicon { width: 14px; height: 14px; border-radius: 3px; background: linear-gradient(135deg, #3776ab 50%, #ffd43b 50%); flex: none; }
+
+  /* Editor column */
+  .editor-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .tabs { height: 35px; background: var(--side); display: flex; align-items: stretch; flex: none; }
+  .tab { background: var(--bg); color: #fff; padding: 0 14px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--accent); }
+  .tabs .spacer { flex: 1; }
+  .run {
+    align-self: center; margin-right: 10px; background: #0e639c; color: #fff; border: 0; border-radius: 2px;
+    padding: 5px 12px; font: inherit; cursor: pointer; display: flex; align-items: center; gap: 6px;
+  }
+  .btn { align-self: center; margin-right: 6px; background: #3a3d41; color: #fff; border: 0; border-radius: 2px; padding: 5px 12px; font: inherit; cursor: pointer; }
+  .btn:hover { background: #45494e; }
+  .dot { color: #fff; font-size: 11px; margin-left: -2px; }
+  .flash { opacity: .95; }
+  .run:hover:not(:disabled) { background: #1177bb; }
+  .run:disabled { opacity: .55; cursor: default; }
+  .run svg { width: 11px; height: 11px; fill: #fff; }
+  button:focus-visible, textarea:focus-visible { outline: 1px solid #ffffff99; outline-offset: -1px; }
+
+  /* Editor */
+  .editor { flex: 1; display: flex; min-height: 0; position: relative; background: var(--bg); }
+  .gutter { width: 56px; flex: none; overflow: hidden; font-family: var(--mono); font-size: 14px; line-height: var(--lh); color: #858585; text-align: right; user-select: none; }
+  .gutter-inner { padding: 8px 14px 0 0; }
+  .gutter div { height: var(--lh); }
+  .gutter .err { color: var(--err); font-weight: 700; }
+  .code { position: relative; flex: 1; min-width: 0; }
+  #hl, #ta {
+    position: absolute; inset: 0; margin: 0; border: 0; width: 100%; height: 100%;
+    font-family: var(--mono); font-size: 14px; line-height: var(--lh);
+    white-space: pre; tab-size: 4; letter-spacing: 0;
+  }
+  #hl { padding: 8px 60px 60px 8px; overflow: hidden; pointer-events: none; color: var(--fg); }
+  #hl .wrap { min-width: max-content; }
+  #hl .l { min-height: var(--lh); }
+  #hl .l.err { background: rgba(241, 76, 76, .13); text-decoration: underline wavy var(--err); text-underline-offset: 3px; }
+  #ta {
+    padding: 8px 40px 40px 8px; resize: none; background: transparent; color: transparent;
+    caret-color: #ffffff; overflow: auto; outline: none;
+  }
+  #ta::selection { background: #264f78; color: transparent; }
+  #ta::-webkit-scrollbar, .out::-webkit-scrollbar { width: 12px; height: 12px; }
+  #ta::-webkit-scrollbar-thumb, .out::-webkit-scrollbar-thumb { background: #79797966; }
+  #ta::-webkit-scrollbar-thumb:hover, .out::-webkit-scrollbar-thumb:hover { background: #646464b3; }
+  #ta::-webkit-scrollbar-corner { background: transparent; }
+
+  /* Syntax colours (Dark+) */
+  .k { color: #569cd6; } .c { color: #c586c0; } .s { color: #ce9178; } .m { color: #6a9955; font-style: italic; }
+  .n { color: #b5cea8; } .f { color: #dcdcaa; } .t { color: #4ec9b0; } .d { color: #dcdcaa; }
+
+  /* Bottom panel */
+  .panel { height: 230px; flex: none; border-top: 1px solid var(--line); display: flex; flex-direction: column; background: var(--bg); }
+  .ptabs { display: flex; align-items: center; height: 35px; padding: 0 10px; gap: 4px; flex: none; }
+  .ptab { background: none; border: 0; color: var(--dim); font: inherit; padding: 8px 10px; cursor: pointer; border-bottom: 1px solid transparent; display: flex; gap: 6px; align-items: center; }
+  .ptab.on { color: #fff; border-bottom-color: #fff; }
+  .badge { background: var(--err); color: #fff; border-radius: 9px; padding: 0 6px; font-size: 11px; line-height: 16px; }
+  .badge[hidden] { display: none; }
+  .ptabs .spacer { flex: 1; }
+  .clear { background: none; border: 0; color: var(--dim); font: inherit; cursor: pointer; padding: 4px 8px; }
+  .clear:hover { color: #fff; }
+  .out { flex: 1; overflow: auto; padding: 4px 16px 12px; font-family: var(--mono); font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+  .out .e { color: #f48771; }
+  .out .dim { color: var(--dim); }
+  .out .good { color: var(--ok); }
+  .prob { display: flex; gap: 10px; padding: 3px 0; cursor: pointer; font-family: var(--ui); white-space: normal; }
+  .prob:hover { background: #2a2d2e; }
+  .prob .x { color: var(--err); font-weight: 700; }
+  .prob .loc { color: var(--dim); }
+  [hidden] { display: none !important; }
+
+  /* Status bar */
+  .status { height: 22px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 12px; flex: none; }
+  .status.bad { background: #c72e2e; }
+  .status .grp { display: flex; gap: 16px; }
+
+  @media (max-width: 720px) {
+    .activity, .sidebar { display: none; }
+    .panel { height: 200px; }
+    .status .hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="titlebar" id="title">main.py — Python Playground</div>
+
+<div class="main">
+  <nav class="activity" aria-label="Activity bar">
+    <div class="on" title="Explorer">
+      <svg viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg>
+    </div>
+  </nav>
+
+  <aside class="sidebar" aria-label="Explorer">
+    <h2>Explorer</h2>
+    <div class="folder">▾ PLAYGROUND</div>
+    <div class="file"><span class="pyicon"></span><span id="sideName">main.py</span></div>
+  </aside>
+
+  <section class="editor-col">
+    <div class="tabs">
+      <div class="tab"><span class="pyicon"></span><span id="tabName">main.py</span><span class="dot" id="dot" title="Not saved to your computer yet" hidden>●</span></div>
+      <div class="spacer"></div>
+      <button class="btn" id="openBtn" title="Open a .py file (Ctrl+O)">Open</button>
+      <button class="btn" id="saveBtn" title="Save to your computer (Ctrl+S)">Save</button>
+      <input type="file" id="fileInput" accept=".py,.txt,text/x-python,text/plain" hidden>
+      <button class="run" id="runBtn" disabled title="Run (Ctrl+Enter)">
+        <svg viewBox="0 0 12 12"><path d="M1 0.5v11l10-5.5z"/></svg><span id="runLabel">Loading Python…</span>
+      </button>
+    </div>
+
+    <div class="editor">
+      <div class="gutter" id="gutter" aria-hidden="true"><div class="gutter-inner" id="gutterInner"></div></div>
+      <div class="code">
+        <pre id="hl" aria-hidden="true"></pre>
+        <textarea id="ta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Python code editor"></textarea>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ptabs">
+        <button class="ptab" id="tabProblems">Problems <span class="badge" id="badge" hidden>0</span></button>
+        <button class="ptab on" id="tabOutput">Output</button>
+        <div class="spacer"></div>
+        <button class="clear" id="clearBtn">Clear output</button>
+      </div>
+      <div class="out" id="problems" hidden></div>
+      <div class="out" id="output"></div>
+    </div>
+  </section>
+</div>
+
+<div class="status" id="status">
+  <div class="grp">
+    <span id="stProblems">⊗ 0</span>
+    <span id="stPy">Loading Python…</span>
+    <span id="stSave"></span>
+  </div>
+  <div class="grp">
+    <span id="stPos">Ln 1, Col 1</span>
+    <span class="hide-sm">Spaces: 4</span>
+    <span class="hide-sm">UTF-8</span>
+    <span>Python</span>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STARTER = 'from abc import ABC, abstractmethod\nfrom enum import Enum, auto\n\nprint("Hello, World!")\n';
+
+  var ta = document.getElementById("ta");
+  var hl = document.getElementById("hl");
+  var gutter = document.getElementById("gutter");
+  var gutterInner = document.getElementById("gutterInner");
+  var runBtn = document.getElementById("runBtn");
+  var runLabel = document.getElementById("runLabel");
+  var output = document.getElementById("output");
+  var problems = document.getElementById("problems");
+  var badge = document.getElementById("badge");
+  var tabProblems = document.getElementById("tabProblems");
+  var tabOutput = document.getElementById("tabOutput");
+  var stProblems = document.getElementById("stProblems");
+  var stPy = document.getElementById("stPy");
+  var stPos = document.getElementById("stPos");
+  var status = document.getElementById("status");
+  var stSave = document.getElementById("stSave");
+  var dot = document.getElementById("dot");
+  var tabName = document.getElementById("tabName");
+  var sideName = document.getElementById("sideName");
+  var titleEl = document.getElementById("title");
+  var fileInput = document.getElementById("fileInput");
+
+  var fileName = "main.py";
+  var fileHandle = null;  // set when the browser lets us save in place
+  var dirty = false;      // changes not yet saved to the computer
+  var LS_KEY = "pyplayground:draft";
+
+  var py = null;          // Pyodide instance
+  var running = false;
+  var syntaxDiag = null;  // from live check
+  var runtimeDiag = null; // from last run
+  var checkTimer = null;
+
+  /* ---------- Syntax highlighting ---------- */
+  var KW = new Set(("and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield").split(" "));
+  var CTRL = new Set(("if elif else for while try except finally with return yield raise import from break continue pass assert await").split(" "));
+  var CONST = new Set(["True", "False", "None", "self", "cls"]);
+  var BUILTINS = new Set(("abs all any ascii bin bool bytearray bytes callable chr dict dir divmod enumerate eval exec filter float format frozenset getattr globals hasattr hash hex id input int isinstance issubclass iter len list locals map max min next object oct open ord pow print range repr reversed round set setattr slice sorted str sum super tuple type vars zip").split(" "));
+  var TOKEN_RE = /(#[^\n]*)|([rRbBuUfF]{0,2}(?:"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*(?:"|(?=\n)|$)|'(?:\\.|[^'\\\n])*(?:'|(?=\n)|$)))|(\b\d[\d_]*\.?\d*(?:[eE][+-]?\d+)?\b|\.\d+)|([A-Za-z_]\w*)|(@[A-Za-z_][\w.]*)/g;
+
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+  function highlight(src) {
+    var lines = [""];
+    function emit(cls, text) {
+      var parts = text.split("\n");
+      for (var i = 0; i < parts.length; i++) {
+        if (i > 0) lines.push("");
+        if (parts[i] === "") continue;
+        var h = esc(parts[i]);
+        lines[lines.length - 1] += cls ? '<span class="' + cls + '">' + h + "</span>" : h;
+      }
+    }
+    var last = 0, m, prevWord = "";
+    TOKEN_RE.lastIndex = 0;
+    while ((m = TOKEN_RE.exec(src)) !== null) {
+      if (m[0] === "") { TOKEN_RE.lastIndex++; continue; }
+      if (m.index > last) emit("", src.slice(last, m.index));
+      var text = m[0];
+      if (m[1]) emit("m", text);
+      else if (m[2]) emit("s", text);
+      else if (m[3]) emit("n", text);
+      else if (m[4]) {
+        var next = src.charAt(m.index + text.length);
+        var cls = "";
+        if (CTRL.has(text)) cls = "c";
+        else if (KW.has(text) || CONST.has(text)) cls = "k";
+        else if (prevWord === "def") cls = "f";
+        else if (prevWord === "class") cls = "t";
+        else if (BUILTINS.has(text) || next === "(") cls = "f";
+        emit(cls, text);
+        prevWord = text;
+      } else if (m[5]) emit("d", text);
+      if (!m[4]) prevWord = "";
+      last = m.index + text.length;
+    }
+    if (last < src.length) emit("", src.slice(last));
+    return lines;
+  }
+
+  /* ---------- Rendering ---------- */
+  function allDiags() {
+    var out = [];
+    if (syntaxDiag) out.push(syntaxDiag);
+    if (runtimeDiag && !syntaxDiag) out.push(runtimeDiag);
+    return out;
+  }
+
+  function render() {
+    var lines = highlight(ta.value);
+    var count = lines.length;
+    var bad = {};
+    allDiags().forEach(function (d) {
+      var a = Math.min(Math.max(d.line || 1, 1), count);
+      var b = Math.min(Math.max(d.end_line || a, a), count);
+      for (var i = a; i <= b; i++) bad[i] = true;
+    });
+    var h = "", g = "";
+    for (var i = 0; i < count; i++) {
+      var isBad = bad[i + 1];
+      h += '<div class="l' + (isBad ? " err" : "") + '">' + lines[i] + "</div>";
+      g += '<div class="' + (isBad ? "err" : "") + '">' + (i + 1) + "</div>";
+    }
+    hl.innerHTML = '<div class="wrap">' + h + "</div>";
+    gutterInner.innerHTML = g;
+    syncScroll();
+    renderProblems();
+  }
+
+  function syncScroll() {
+    hl.scrollTop = ta.scrollTop;
+    hl.scrollLeft = ta.scrollLeft;
+    gutterInner.style.transform = "translateY(" + (-ta.scrollTop) + "px)";
+  }
+
+  function renderProblems() {
+    var d = allDiags();
+    badge.hidden = d.length === 0;
+    badge.textContent = d.length;
+    stProblems.textContent = "⊗ " + d.length;
+    status.classList.toggle("bad", d.length > 0);
+    if (!d.length) {
+      problems.innerHTML = '<span class="dim">No problems found.</span>';
+      return;
+    }
+    problems.innerHTML = "";
+    d.forEach(function (p) {
+      var row = document.createElement("div");
+      row.className = "prob";
+      row.innerHTML = '<span class="x">✕</span><span></span><span class="loc"></span>';
+      row.children[1].textContent = p.msg;
+      row.children[2].textContent = fileName + " [Ln " + p.line + (p.col ? ", Col " + p.col : "") + "]";
+      row.addEventListener("click", function () { jumpTo(p.line, p.col || 1); });
+      problems.appendChild(row);
+    });
+  }
+
+  function jumpTo(line, col) {
+    var lines = ta.value.split("\n");
+    line = Math.min(Math.max(line, 1), lines.length);
+    var pos = 0;
+    for (var i = 0; i < line - 1; i++) pos += lines[i].length + 1;
+    pos += Math.min(Math.max(col - 1, 0), lines[line - 1].length);
+    ta.focus();
+    ta.setSelectionRange(pos, pos);
+    var top = (line - 1) * 21;
+    if (top < ta.scrollTop || top > ta.scrollTop + ta.clientHeight - 60) ta.scrollTop = Math.max(0, top - 80);
+    updatePos();
+  }
+
+  function updatePos() {
+    var before = ta.value.slice(0, ta.selectionStart);
+    var ln = before.split("\n").length;
+    var col = before.length - before.lastIndexOf("\n");
+    stPos.textContent = "Ln " + ln + ", Col " + col;
+  }
+
+  /* ---------- Panels ---------- */
+  function showPanel(which) {
+    var isProb = which === "problems";
+    problems.hidden = !isProb;
+    output.hidden = isProb;
+    tabProblems.classList.toggle("on", isProb);
+    tabOutput.classList.toggle("on", !isProb);
+  }
+  tabProblems.addEventListener("click", function () { showPanel("problems"); });
+  tabOutput.addEventListener("click", function () { showPanel("output"); });
+  document.getElementById("clearBtn").addEventListener("click", function () { output.innerHTML = ""; });
+
+  function write(text, cls) {
+    var span = document.createElement("span");
+    if (cls) span.className = cls;
+    span.textContent = text + "\n";
+    output.appendChild(span);
+    output.scrollTop = output.scrollHeight;
+  }
+
+  /* ---------- Python (Pyodide) ---------- */
+  var PY_HELPERS = String.raw`
+import sys, json, traceback, linecache, warnings
+
+def _diag(e):
+    line = e.lineno or 1
+    return {"line": line, "col": e.offset or 1,
+            "end_line": getattr(e, "end_lineno", None) or line,
+            "msg": type(e).__name__ + ": " + str(e.msg)}
+
+def check_syntax(src):
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            compile(src, "main.py", "exec")
+    except SyntaxError as e:
+        return json.dumps(_diag(e))
+    except Exception as e:
+        return json.dumps({"line": 1, "col": 1, "end_line": 1, "msg": type(e).__name__ + ": " + str(e)})
+    return "null"
+
+import ast, importlib.util
+
+def missing_modules(src):
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return "[]"
+    names = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            names.update(a.name.split(".")[0] for a in n.names)
+        elif isinstance(n, ast.ImportFrom) and n.level == 0 and n.module:
+            names.add(n.module.split(".")[0])
+    out = []
+    for m in sorted(names):
+        try:
+            if importlib.util.find_spec(m) is None:
+                out.append(m)
+        except Exception:
+            pass
+    return json.dumps(out)
+
+def run_code(src):
+    linecache.cache["main.py"] = (len(src), None, src.splitlines(True), "main.py")
+    try:
+        code = compile(src, "main.py", "exec")
+    except SyntaxError as e:
+        sys.stderr.write("".join(traceback.format_exception_only(type(e), e)))
+        return json.dumps(_diag(e))
+    ns = {"__name__": "__main__"}
+    try:
+        exec(code, ns)
+    except SystemExit:
+        pass
+    except BaseException as e:
+        tb = e.__traceback__.tb_next
+        sys.stderr.write("".join(traceback.format_exception(type(e), e, tb)))
+        line = None
+        t = tb
+        while t is not None:
+            if t.tb_frame.f_code.co_filename == "main.py":
+                line = t.tb_lineno
+            t = t.tb_next
+        return json.dumps({"line": line or 1, "col": 0, "end_line": line or 1,
+                           "msg": type(e).__name__ + ": " + str(e)})
+    return "null"
+`;
+
+  function loadPyodide() {
+    var s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
+    s.onload = function () {
+      window.loadPyodide().then(function (p) {
+        p.runPython(PY_HELPERS);
+        p.setStdout({ batched: function (t) { write(t); } });
+        p.setStderr({ batched: function (t) { write(t, "e"); } });
+        p.setStdin({ stdin: function () {
+          var r = window.prompt("Python is asking for input():");
+          return r === null ? undefined : r;
+        } });
+        py = p;
+        runBtn.disabled = false;
+        runLabel.textContent = "Run";
+        stPy.textContent = "Python ready";
+        scheduleCheck(0);
+      }).catch(failLoad);
+    };
+    s.onerror = failLoad;
+    document.head.appendChild(s);
+  }
+
+  function failLoad() {
+    runLabel.textContent = "Python unavailable";
+    stPy.textContent = "Python failed to load";
+    write("Could not load the Python engine. The first launch needs an internet connection; check it and reload this page.", "e");
+  }
+
+  function scheduleCheck(delay) {
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(function () {
+      if (!py) return;
+      var r;
+      try { r = JSON.parse(py.globals.get("check_syntax")(ta.value)); }
+      catch (e) { r = null; }
+      syntaxDiag = r;
+      render();
+    }, delay);
+  }
+
+  var MPL_SETUP = String.raw`
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import io, base64, js
+
+def _show(*args, **kwargs):
+    for n in plt.get_fignums():
+        buf = io.BytesIO()
+        plt.figure(n).savefig(buf, format="png", dpi=100, bbox_inches="tight", facecolor="white")
+        js.pyShowImage(base64.b64encode(buf.getvalue()).decode())
+    plt.close("all")
+
+plt.show = _show
+`;
+  var mplReady = false;
+
+  window.pyShowImage = function (b64) {
+    var img = document.createElement("img");
+    img.src = "data:image/png;base64," + b64;
+    img.alt = "Plot";
+    img.style.cssText = "display:block;max-width:100%;background:#fff;margin:8px 0;border-radius:2px";
+    output.appendChild(img);
+    output.scrollTop = output.scrollHeight;
+  };
+
+  // Installs whatever the code imports (numpy, pandas, matplotlib, ...) before running.
+  async function prepareImports(src) {
+    var opts = {
+      messageCallback: function (m) { write(m, "dim"); },
+      errorCallback: function (m) { write(m, "e"); }
+    };
+    try { await py.loadPackagesFromImports(src, opts); } catch (e) {}
+    try {
+      var missing = JSON.parse(py.globals.get("missing_modules")(src));
+      if (missing.length) {
+        await py.loadPackage("micropip");
+        var micropip = py.pyimport("micropip");
+        for (var i = 0; i < missing.length; i++) {
+          write("Installing " + missing[i] + " from PyPI…", "dim");
+          try { await micropip.install(missing[i]); }
+          catch (e) { write("Could not install \"" + missing[i] + "\" — it may not work in the browser.", "e"); }
+        }
+      }
+    } catch (e) {}
+    if (!mplReady && /matplotlib/.test(src)) {
+      try { py.runPython(MPL_SETUP); mplReady = true; } catch (e) {}
+    }
+  }
+
+  function run() {
+    if (!py || running) return;
+    running = true;
+    runBtn.disabled = true;
+    runLabel.textContent = "Running…";
+    output.innerHTML = "";
+    showPanel("output");
+    write("▶ Running " + fileName, "dim");
+    setTimeout(async function () {
+      runLabel.textContent = "Preparing…";
+      await prepareImports(ta.value);
+      runLabel.textContent = "Running…";
+      var t0 = performance.now(), res = null;
+      try { res = JSON.parse(py.globals.get("run_code")(ta.value)); }
+      catch (e) { write(String(e), "e"); }
+      var ms = Math.round(performance.now() - t0);
+      runtimeDiag = res;
+      if (res) write("✕ Stopped with an error after " + ms + " ms", "e");
+      else write("✓ Finished in " + ms + " ms", "good");
+      running = false;
+      runBtn.disabled = false;
+      runLabel.textContent = "Run";
+      render();
+    }, 30);
+  }
+  runBtn.addEventListener("click", run);
+
+  /* ---------- Editing helpers ---------- */
+  function insert(text) {
+    ta.focus();
+    if (!document.execCommand || !document.execCommand("insertText", false, text)) {
+      ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, "end");
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+
+  function blockIndent(dedent) {
+    var v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
+    var ls = s === 0 ? 0 : v.lastIndexOf("\n", s - 1) + 1;
+    var le = v.indexOf("\n", e > s && v.charAt(e - 1) === "\n" ? e - 1 : e);
+    if (le === -1) le = v.length;
+    var out = v.slice(ls, le).split("\n").map(function (l) {
+      return dedent ? l.replace(/^( {1,4}|\t)/, "") : (l.length ? "    " + l : l);
+    }).join("\n");
+    ta.setSelectionRange(ls, le);
+    insert(out);
+    ta.setSelectionRange(ls, ls + out.length);
+  }
+
+  ta.addEventListener("keydown", function (e) {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      var sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+      if (e.shiftKey || sel.indexOf("\n") !== -1) blockIndent(e.shiftKey);
+      else {
+        var before = ta.value.slice(0, ta.selectionStart);
+        var col = before.length - before.lastIndexOf("\n") - 1;
+        insert(" ".repeat(4 - (col % 4)));
+      }
+    } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault(); run();
+    } else if (e.key === "Enter" && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      var b = ta.value.slice(0, ta.selectionStart);
+      var line = b.slice(b.lastIndexOf("\n") + 1);
+      var ind = line.match(/^[ \t]*/)[0];
+      if (/:\s*(#.*)?$/.test(line)) ind += "    ";
+      insert("\n" + ind);
+    } else if (e.key === "F5") {
+      e.preventDefault(); run();
+    }
+  });
+
+  ta.addEventListener("input", function () {
+    runtimeDiag = null;
+    setDirty(true);
+    autosave();
+    render();
+    updatePos();
+    scheduleCheck(350);
+  });
+  ta.addEventListener("scroll", syncScroll);
+  ["keyup", "click", "select", "focus"].forEach(function (ev) { ta.addEventListener(ev, updatePos); });
+
+  /* ---------- Saving & opening ---------- */
+  function setDirty(v) {
+    dirty = v;
+    dot.hidden = !v;
+    tabName.textContent = fileName;
+    sideName.textContent = fileName;
+    titleEl.textContent = fileName + (v ? " ●" : "") + " — Python Playground";
+  }
+
+  function flash(msg) {
+    stSave.textContent = msg;
+    setTimeout(function () { if (stSave.textContent === msg) stSave.textContent = ""; }, 2500);
+  }
+
+  function autosave() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify({ code: ta.value, name: fileName })); } catch (e) {}
+  }
+
+  function downloadFile() {
+    var blob = new Blob([ta.value], { type: "text/x-python;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    setDirty(false);
+    flash("Saved " + fileName + " to your Downloads");
+  }
+
+  async function save() {
+    if (window.showSaveFilePicker) {
+      try {
+        if (!fileHandle) {
+          fileHandle = await window.showSaveFilePicker({
+            suggestedName: fileName,
+            types: [{ description: "Python file", accept: { "text/x-python": [".py"] } }]
+          });
+          fileName = fileHandle.name;
+        }
+        var w = await fileHandle.createWritable();
+        await w.write(ta.value);
+        await w.close();
+        setDirty(false);
+        flash("Saved " + fileName);
+        return;
+      } catch (e) {
+        if (e && e.name === "AbortError") return;
+        fileHandle = null; // fall back to a normal download
+      }
+    }
+    downloadFile();
+  }
+
+  function loadText(text, name, handle) {
+    ta.value = text;
+    fileName = name || "main.py";
+    fileHandle = handle || null;
+    runtimeDiag = null;
+    setDirty(false);
+    autosave();
+    render();
+    updatePos();
+    scheduleCheck(0);
+    ta.focus();
+    flash("Opened " + fileName);
+  }
+
+  async function openFile() {
+    if (dirty && !window.confirm("You have unsaved changes. Open another file anyway?")) return;
+    if (window.showOpenFilePicker) {
+      try {
+        var hs = await window.showOpenFilePicker({
+          types: [{ description: "Python file", accept: { "text/x-python": [".py"], "text/plain": [".txt"] } }]
+        });
+        var f = await hs[0].getFile();
+        loadText(await f.text(), f.name, hs[0]);
+        return;
+      } catch (e) {
+        if (e && e.name === "AbortError") return;
+      }
+    }
+    fileInput.value = "";
+    fileInput.click();
+  }
+
+  fileInput.addEventListener("change", function () {
+    var f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () { loadText(String(r.result), f.name, null); };
+    r.readAsText(f);
+  });
+
+  document.getElementById("saveBtn").addEventListener("click", save);
+  document.getElementById("openBtn").addEventListener("click", openFile);
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      var k = e.key.toLowerCase();
+      if (k === "s") { e.preventDefault(); save(); }
+      else if (k === "o") { e.preventDefault(); openFile(); }
+    }
+  });
+  window.addEventListener("beforeunload", function (e) {
+    if (dirty) { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  /* ---------- Start ---------- */
+  ta.value = STARTER;
+  try {
+    var draft = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+    if (draft && typeof draft.code === "string") {
+      ta.value = draft.code;
+      fileName = draft.name || "main.py";
+    }
+  } catch (e) {}
+  setDirty(ta.value !== STARTER);
+  write("Press Run (or Ctrl+Enter) to execute your code.\nLibraries such as numpy, pandas and matplotlib install automatically the first time you import them.", "dim");
+  render();
+  updatePos();
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+  loadPyodide();
+})();
+</script>
+</body>
+</html>
